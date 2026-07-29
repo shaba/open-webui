@@ -20,6 +20,7 @@ from open_webui.models.chat_messages import ChatMessages
 from open_webui.models.chats import Chats
 from open_webui.models.groups import Groups
 from open_webui.models.oauth_sessions import OAuthSessions
+from open_webui.models.tool_servers import settings_without_user_configs
 from open_webui.models.users import (
     UserGroupIdsListResponse,
     UserGroupIdsModel,
@@ -101,6 +102,7 @@ async def get_users(
             UserGroupIdsModel(
                 **{
                     **user.model_dump(),
+                    'settings': settings_without_user_configs(user.settings),
                     'group_ids': [group.id for group in user_groups.get(user.id, [])],
                 }
             )
@@ -440,7 +442,7 @@ async def get_user_settings_by_session_user(
     user=Depends(get_verified_user), db: AsyncSession = Depends(get_async_session)
 ):
     # user already fetched by get_verified_user — no need to refetch
-    return user.settings
+    return settings_without_user_configs(user.settings)
 
 
 ############################
