@@ -9,6 +9,16 @@
 	const dispatch = createEventDispatcher();
 	const i18n = getContext('i18n');
 
+	// Banner links open in a new tab (see the sanitize call below), and a
+	// _blank target without noopener hands the opened page a reference back to
+	// this one, so it is filled in here rather than left to whoever writes the
+	// banner text.
+	DOMPurify.addHook('afterSanitizeAttributes', (node) => {
+		if (node.tagName === 'A' && node.getAttribute('target') === '_blank') {
+			node.setAttribute('rel', 'noopener noreferrer');
+		}
+	});
+
 	export let banner: Banner = {
 		id: '',
 		type: 'info',
@@ -99,8 +109,16 @@
 						</div>
 					{/if}
 				</div>
-				<div class="flex-1 text-xs text-gray-700 dark:text-white max-h-60 overflow-y-auto">
-					{@html DOMPurify.sanitize(marked.parse((banner?.content ?? '').replace(/\n/g, '<br>')))}
+				<div
+					class="flex-1 text-xs text-gray-700 dark:text-white max-h-60 overflow-y-auto [&_a]:underline"
+				>
+					<!-- A banner usually points somewhere, and a link that swallows the current
+					     chat tab is a bad trade. `target` is not in DOMPurify's default attribute
+					     allowlist, so it has to be added explicitly; `rel` already is, and the
+					     hook below fills it in so an admin cannot forget noopener. -->
+					{@html DOMPurify.sanitize(marked.parse((banner?.content ?? '').replace(/\n/g, '<br>')), {
+						ADD_ATTR: ['target']
+					})}
 				</div>
 			</div>
 
