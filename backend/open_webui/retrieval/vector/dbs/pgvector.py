@@ -15,6 +15,7 @@ from open_webui.config import (
     PGVECTOR_POOL_RECYCLE,
     PGVECTOR_POOL_SIZE,
     PGVECTOR_POOL_TIMEOUT,
+    PGVECTOR_TEXT_SEARCH_CONFIG,
     PGVECTOR_USE_HALFVEC,
 )
 from open_webui.internal.db import ScopedSession, enable_iam_token_auth
@@ -56,6 +57,14 @@ USE_HALFVEC = PGVECTOR_USE_HALFVEC
 
 VECTOR_TYPE_FACTORY = HALFVEC if USE_HALFVEC else Vector
 VECTOR_OPCLASS = 'halfvec_cosine_ops' if USE_HALFVEC else 'vector_cosine_ops'
+
+# Validated as a bare identifier in config.py, so it is safe to inline into SQL.
+# It has to be inlined rather than bound as a parameter: the text search index is
+# an expression index over to_tsvector(<literal config>, ...) and the planner only
+# matches it when the configuration appears as a constant.
+TEXT_SEARCH_CONFIG = PGVECTOR_TEXT_SEARCH_CONFIG
+TEXT_SEARCH_CONFIG_SQL = f"'{TEXT_SEARCH_CONFIG}'::regconfig"
+
 Base = declarative_base()
 
 log = logging.getLogger(__name__)
@@ -241,14 +250,39 @@ class PgvectorClient(VectorDBBase):
         if PGVECTOR_PGCRYPTO:
             return
 
-        self.session.execute(
+        index_name = 'idx_document_chunk_text_search'
+        existing_index_def = self.session.execute(
             text("""
-                CREATE INDEX IF NOT EXISTS idx_document_chunk_text_search
+                SELECT indexdef
+                FROM pg_indexes
+                WHERE schemaname = current_schema()
+                  AND tablename = 'document_chunk'
+                  AND indexname = :index_name
+                """),
+            {'index_name': index_name},
+        ).scalar()
+
+        if existing_index_def and f"'{TEXT_SEARCH_CONFIG}'::regconfig" not in existing_index_def:
+            log.warning(
+                "Existing text search index '%s' was not built for text search configuration '%s' "
+                '(indexdef: %s). Hybrid search will fall back to a sequential scan until the index is '
+                'rebuilt manually, e.g. CREATE INDEX CONCURRENTLY ... USING GIN '
+                "(to_tsvector('%s', coalesce(text, ''))) followed by dropping and renaming the old index.",
+                index_name,
+                TEXT_SEARCH_CONFIG,
+                existing_index_def,
+                TEXT_SEARCH_CONFIG,
+            )
+            return
+
+        self.session.execute(
+            text(f"""
+                CREATE INDEX IF NOT EXISTS {index_name}
                 ON document_chunk
-                USING GIN (to_tsvector('simple', coalesce(text, '')));
+                USING GIN (to_tsvector({TEXT_SEARCH_CONFIG_SQL}, coalesce(text, '')));
                 """)
         )
-        log.info("Ensured text search index 'idx_document_chunk_text_search'.")
+        log.info("Ensured text search index '%s' using configuration '%s'.", index_name, TEXT_SEARCH_CONFIG)
 
     def check_vector_length(self) -> None:
         """
@@ -561,21 +595,22 @@ class PgvectorClient(VectorDBBase):
             fts_results = []
             if bm25_weight > 0 and query and query.strip():
                 fts_rows = self.session.execute(
-                    text("""
+                    text(f"""
                         WITH fts_query AS (
-                            SELECT plainto_tsquery('simple', :query) AS query
+                            SELECT plainto_tsquery({TEXT_SEARCH_CONFIG_SQL}, :query) AS query
                         )
                         SELECT
                             document_chunk.id AS id,
                             document_chunk.text AS text,
                             document_chunk.vmetadata AS vmetadata,
                             ts_rank_cd(
-                                to_tsvector('simple', coalesce(document_chunk.text, '')),
+                                to_tsvector({TEXT_SEARCH_CONFIG_SQL}, coalesce(document_chunk.text, '')),
                                 fts_query.query
                             ) AS rank
                         FROM document_chunk, fts_query
                         WHERE document_chunk.collection_name = :collection_name
-                          AND to_tsvector('simple', coalesce(document_chunk.text, '')) @@ fts_query.query
+                          AND to_tsvector({TEXT_SEARCH_CONFIG_SQL}, coalesce(document_chunk.text, ''))
+                              @@ fts_query.query
                         ORDER BY rank DESC
                         LIMIT :limit
                     """),

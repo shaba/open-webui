@@ -3,6 +3,7 @@ from __future__ import annotations
 import base64
 import logging
 import os
+import re
 import shutil
 import socket
 from concurrent.futures import ThreadPoolExecutor
@@ -707,6 +708,17 @@ else:
 PGVECTOR_INDEX_METHOD = os.getenv('PGVECTOR_INDEX_METHOD', '').strip().lower()
 if PGVECTOR_INDEX_METHOD not in ('ivfflat', 'hnsw', ''):
     PGVECTOR_INDEX_METHOD = ''
+
+# Postgres text search configuration used by the lexical half of hybrid search.
+# 'simple' has no stemming at all, which makes the lexical arm useless for
+# morphologically rich languages. Point this at a configuration built in the
+# database (e.g. a hunspell-based 'ru_en') to get lemmatization.
+PGVECTOR_TEXT_SEARCH_CONFIG = os.getenv('PGVECTOR_TEXT_SEARCH_CONFIG', 'simple').strip() or 'simple'
+if not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_$]*(\.[A-Za-z_][A-Za-z0-9_$]*)?', PGVECTOR_TEXT_SEARCH_CONFIG):
+    raise ValueError(
+        f'PGVECTOR_TEXT_SEARCH_CONFIG must be a plain (optionally schema-qualified) identifier, '
+        f'got {PGVECTOR_TEXT_SEARCH_CONFIG!r}.'
+    )
 
 PGVECTOR_HNSW_M = os.getenv('PGVECTOR_HNSW_M', 16)
 
