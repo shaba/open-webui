@@ -1773,6 +1773,7 @@
 	"Model ID": "ID Модели",
 	"Model ID is already added": "",
 	"Model ID is required.": "Требуется ID модели.",
+	"Model ID must contain at least one letter or number.": "ID модели должен содержать хотя бы одну букву или цифру.",
 	"Model IDs": "IDs Модели",
 	"Model is now private": "",
 	"Model is now public": "",

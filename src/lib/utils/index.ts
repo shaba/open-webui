@@ -27,6 +27,17 @@ import markedKatexExtension from '$lib/utils/marked/katex-extension';
 import hljs from 'highlight.js';
 import { decode } from 'html-entities';
 
+// Identifier helpers live in their own module so they can be unit tested without
+// pulling in the rest of this file, but stay importable from `$lib/utils`.
+export {
+	MODEL_ID_MAX_LENGTH,
+	isValidModelId,
+	modelIdFromName,
+	nameToId,
+	slugify,
+	transliterate
+} from '$lib/utils/slug';
+
 //////////////////////////
 // Helper functions
 // No one thanks the foundation, but without it the
@@ -1648,38 +1659,6 @@ export const convertOpenApiToToolPayload = (openApiSpec) => {
 	}
 
 	return toolPayload;
-};
-
-export const slugify = (str: string): string => {
-	return (
-		str
-			// 1. Normalize: separate accented letters into base + combining marks
-			.normalize('NFD')
-			// 2. Remove all combining marks (the accents)
-			.replace(/[\u0300-\u036f]/g, '')
-			// 3. Replace any sequence of whitespace with a single hyphen
-			.replace(/\s+/g, '-')
-			// 4. Remove all characters except alphanumeric characters, hyphens, and underscores
-			.replace(/[^a-zA-Z0-9-_]/g, '')
-			// 5. Convert to lowercase
-			.toLowerCase()
-	);
-};
-
-/**
- * Convert a display name into a safe, underscore-delimited identifier.
- * Strips emojis, accents, and any non-alphanumeric characters so the
- * result is always accepted by backend validation.
- *
- * e.g. "My Tool 😄" → "my_tool"
- */
-export const nameToId = (name: string): string => {
-	return name
-		.normalize('NFD')
-		.replace(/[\u0300-\u036f]/g, '')
-		.replace(/[^\w]+/g, '_')
-		.replace(/^_+|_+$/g, '')
-		.toLowerCase();
 };
 
 export const extractInputVariables = (text: string): Record<string, any> => {
