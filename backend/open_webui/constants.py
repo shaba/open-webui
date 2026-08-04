@@ -56,6 +56,7 @@ class ERROR_MESSAGES(str, Enum):
     MODEL_ID_TAKEN = 'Uh-oh! This model id is already registered. Please choose another model id string.'
     NAME_TAG_TAKEN = 'Uh-oh! This name tag is already registered. Please choose another name tag string.'
     MODEL_ID_TOO_LONG = 'The model id is too long. Please make sure your model id is less than 256 characters long.'
+    MODEL_ID_INVALID = 'The model id must contain at least one letter or number so it can be used through the API.'
 
     INVALID_TOKEN = 'Your session has expired or the token is invalid. Please sign in again.'
     INVALID_CRED = 'The email or password provided is incorrect. Please check for typos and try logging in again.'

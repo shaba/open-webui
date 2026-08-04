@@ -88,8 +88,21 @@ def _safe_static_redirect_path(url: str) -> str | None:
     return normalized
 
 
+MODEL_ID_MAX_LENGTH = 256
+
+
 def is_valid_model_id(model_id: str) -> bool:
-    return model_id and len(model_id) <= 256
+    """A model id doubles as the public API handle for the model.
+
+    It therefore has to be non-empty, short enough, and contain at least one
+    alphanumeric character: an id such as '-' (what a naive slug of a non-latin
+    name used to produce) passes a plain truthiness check but cannot be addressed
+    through the API, and every further non-latin name would collide with it.
+    """
+    if not model_id or len(model_id) > MODEL_ID_MAX_LENGTH:
+        return False
+
+    return any(char.isalnum() for char in model_id)
 
 
 async def _verify_knowledge_file_access(
@@ -272,7 +285,11 @@ async def create_new_model(
     if not is_valid_model_id(form_data.id):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=ERROR_MESSAGES.MODEL_ID_TOO_LONG,
+            detail=(
+                ERROR_MESSAGES.MODEL_ID_TOO_LONG
+                if form_data.id and len(form_data.id) > MODEL_ID_MAX_LENGTH
+                else ERROR_MESSAGES.MODEL_ID_INVALID
+            ),
         )
 
     else:

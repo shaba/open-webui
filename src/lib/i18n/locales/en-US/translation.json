@@ -1710,6 +1710,7 @@
 	"Model Filtering": "",
 	"Model ID": "",
 	"Model ID is required.": "",
+	"Model ID must contain at least one letter or number.": "",
 	"Model IDs": "",
 	"Model is now private": "",
 	"Model is now public": "",

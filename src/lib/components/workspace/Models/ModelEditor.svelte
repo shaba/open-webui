@@ -33,7 +33,7 @@
 	import TTSVoiceInput from './TTSVoiceInput.svelte';
 	import AccessControlModal from '../common/AccessControlModal.svelte';
 	import AccessButton from '$lib/components/common/AccessButton.svelte';
-	import { extractInputVariables } from '$lib/utils';
+	import { extractInputVariables, isValidModelId, modelIdFromName } from '$lib/utils';
 
 	const i18n = getContext('i18n');
 
@@ -68,10 +68,7 @@
 
 	$: if (!edit) {
 		if (name) {
-			id = name
-				.replace(/\s+/g, '-')
-				.replace(/[^a-zA-Z0-9-]/g, '')
-				.toLowerCase();
+			id = modelIdFromName(name);
 		}
 	}
 
@@ -232,6 +229,13 @@
 
 		if (id === '') {
 			toast.error($i18n.t('Model ID is required.'));
+			loading = false;
+
+			return;
+		}
+
+		if (!edit && !isValidModelId(id)) {
+			toast.error($i18n.t('Model ID must contain at least one letter or number.'));
 			loading = false;
 
 			return;
